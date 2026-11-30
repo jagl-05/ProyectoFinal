@@ -21,6 +21,41 @@ public class ProductsController(NorthwindContext db) : ControllerBase
             .ToListAsync();
     }
 
+    /// <summary>Catálogo público con filtro por nombre, categoría o proveedor, paginado.</summary>
+    [HttpGet("filtrar")]
+    public async Task<IActionResult> Filtrar([FromQuery] string? q, [FromQuery] int p = 1)
+    {
+        const int pageSize = 12;
+        p = Math.Max(p, 1);
+
+        var query = db.Products.AsNoTracking().Where(prod => prod.Discontinued == 0);
+
+        if (!string.IsNullOrWhiteSpace(q))
+        {
+            var term = q.Trim();
+            query = query.Where(prod =>
+                prod.ProductName.Contains(term) ||
+                (prod.Category != null && prod.Category.CategoryName.Contains(term)) ||
+                (prod.Supplier != null && prod.Supplier.CompanyName.Contains(term)));
+        }
+
+        var total = await query.CountAsync();
+        var totalPages = (int)Math.Ceiling(total / (double)pageSize);
+        var items = await query
+            .OrderBy(prod => prod.ProductName)
+            .Skip((p - 1) * pageSize).Take(pageSize)
+            .Select(prod => new ProductFilterDto(
+                prod.ProductId,
+                prod.ProductName,
+                prod.Category != null ? prod.Category.CategoryName : null,
+                prod.Supplier != null ? prod.Supplier.CompanyName : null,
+                prod.UnitPrice ?? 0,
+                prod.UnitsInStock))
+            .ToListAsync();
+
+        return Ok(new { items, total, page = p, totalPages, hasMore = p < totalPages });
+    }
+
     [HttpGet("{id:int}")]
     public async Task<IActionResult> GetById(int id)
     {

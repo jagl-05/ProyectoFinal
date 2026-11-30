@@ -2,10 +2,10 @@ using System.Security.Claims;
 using System.Text;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi;
 using NorthwindProy.ModelosGenerados;
 using NorthwindProy.Services;
 
@@ -24,16 +24,22 @@ if (string.IsNullOrWhiteSpace(jwtKey) || jwtKey.Length < 32)
     throw new InvalidOperationException("Configura Jwt:Key (mínimo 32 caracteres) con user-secrets o variable de entorno Jwt__Key.");
 
 builder.Services.AddSingleton<TokenService>();
+builder.Services.AddHttpClient<TurnstileService>(client => client.Timeout = TimeSpan.FromSeconds(5));
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
 {
     o.MapInboundClaims = false;
     o.TokenValidationParameters = new TokenValidationParameters
     {
-        ValidateIssuer = true, ValidIssuer = cfg["Jwt:Issuer"],
-        ValidateAudience = true, ValidAudience = cfg["Jwt:Audience"],
-        ValidateIssuerSigningKey = true, IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
-        ValidateLifetime = true, ClockSkew = TimeSpan.FromMinutes(1),
-        RoleClaimType = "role", NameClaimType = "sub"
+        ValidateIssuer = true,
+        ValidIssuer = cfg["Jwt:Issuer"],
+        ValidateAudience = true,
+        ValidAudience = cfg["Jwt:Audience"],
+        ValidateIssuerSigningKey = true,
+        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
+        ValidateLifetime = true,
+        ClockSkew = TimeSpan.FromMinutes(1),
+        RoleClaimType = "role",
+        NameClaimType = "sub"
     };
     o.Events = new JwtBearerEvents
     {
@@ -83,7 +89,24 @@ builder.Services.AddControllers().ConfigureApiBehaviorOptions(o =>
             .ToDictionary(e => e.Key, e => e.Value!.Errors.Select(x => x.ErrorMessage).ToArray())
     });
 });
-builder.Services.AddOpenApi();
+
+// ---------- Swagger con botón Authorize (JWT) ----------
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen(o =>
+{
+    o.SwaggerDoc("v1", new OpenApiInfo { Title = "Northwind API", Version = "v1" });
+    o.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+    {
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT",
+        Description = "Pega solo el token que devuelve /api/auth/login."
+    });
+    o.AddSecurityRequirement(document => new OpenApiSecurityRequirement
+    {
+        [new OpenApiSecuritySchemeReference("Bearer", document)] = []
+    });
+});
 
 var app = builder.Build();
 
@@ -95,7 +118,7 @@ app.UseExceptionHandler(a => a.Run(async ctx =>
     ctx.Response.StatusCode = 500;   // nunca se expone el detalle del error
     await ctx.Response.WriteAsJsonAsync(new { message = "Ocurrió un error inesperado. Intenta más tarde." });
 }));
-if (app.Environment.IsDevelopment()) app.MapOpenApi(); else app.UseHsts();
+if (!app.Environment.IsDevelopment()) app.UseHsts();
 app.UseHttpsRedirection();
 
 // Anti-clickjacking y cabeceras de seguridad
@@ -103,12 +126,22 @@ app.Use(async (ctx, next) =>
 {
     var h = ctx.Response.Headers;
     h["X-Frame-Options"] = "DENY";
-    h["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'";
+    // La interfaz de Swagger necesita una CSP menos estricta; el resto de la API conserva la estricta.
+    h["Content-Security-Policy"] = ctx.Request.Path.StartsWithSegments("/swagger")
+        ? "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; frame-ancestors 'none'"
+        : "default-src 'none'; frame-ancestors 'none'";
     h["X-Content-Type-Options"] = "nosniff";
     h["Referrer-Policy"] = "no-referrer";
     h["Cache-Control"] = "no-store";
     await next();
 });
+
+// Swagger: siempre en desarrollo; en Azure solo si Swagger__Enabled=true
+if (app.Environment.IsDevelopment() || cfg.GetValue<bool>("Swagger:Enabled"))
+{
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
 
 app.UseCors();
 app.UseRateLimiter();

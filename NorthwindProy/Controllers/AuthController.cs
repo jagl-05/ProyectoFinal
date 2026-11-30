@@ -11,7 +11,7 @@ namespace NorthwindProy.Controllers;
 [ApiController]
 [Route("api/auth")]
 [EnableRateLimiting("auth")]
-public class AuthController(NorthwindContext db, TokenService tokens) : ControllerBase
+public class AuthController(NorthwindContext db, TokenService tokens, TurnstileService turnstile) : ControllerBase
 {
     private const int MaxAttempts = 3;
     private static readonly TimeSpan LockTime = TimeSpan.FromMinutes(15);
@@ -72,6 +72,15 @@ public class AuthController(NorthwindContext db, TokenService tokens) : Controll
     [HttpPost("login")]
     public async Task<IActionResult> Login(LoginDto dto)
     {
+        var captchaResult = await turnstile.ValidateAsync(
+            dto.TurnstileToken,
+            HttpContext.Connection.RemoteIpAddress?.ToString(),
+            HttpContext.RequestAborted);
+        if (captchaResult == TurnstileValidationResult.Unavailable)
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, Api.Msg("No se pudo validar la verificación. Intenta de nuevo."));
+        if (captchaResult != TurnstileValidationResult.Valid)
+            return BadRequest(Api.Msg("Completa la verificación CAPTCHA para continuar."));
+
         var email = dto.Email.Trim().ToLowerInvariant();
         var now = DateTime.UtcNow;
         var user = await db.Users.Include(u => u.Role).FirstOrDefaultAsync(u => u.Email == email);

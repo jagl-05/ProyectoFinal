@@ -24,6 +24,7 @@ public class LoginDto
 {
     [Required(ErrorMessage = "El correo es obligatorio."), StringLength(100)] public string Email { get; set; } = "";
     [Required(ErrorMessage = "La contraseña es obligatoria."), StringLength(72)] public string Password { get; set; } = "";
+    [Required(ErrorMessage = "Completa la verificación CAPTCHA."), StringLength(2048, MinimumLength = 1)] public string TurnstileToken { get; set; } = "";
 }
 
 public class CreateEmployeeDto
@@ -63,5 +64,6 @@ public record ProductDto(int Id, string Name, string? QuantityPerUnit, decimal P
 public record ShipperDto(int Id, string Name);
 public record CustomerDto(string Id, string CompanyName, string? ContactName, string? City, string? Country, string? Phone, bool IsActive);
 public record EmployeeDto(int Id, string FirstName, string LastName, string? Title);
-public record OrderItemOut(int ProductId, int Quantity, decimal UnitPrice);
+public record OrderItemOut(int ProductId, string ProductName, int Quantity, decimal UnitPrice);
 public record OrderDto(int OrderId, string? CustomerId, DateTime? OrderDate, DateTime? ShippedDate, decimal Total, List<OrderItemOut> Items);
+public record ProductFilterDto(int ProductId, string ProductName, string? Category, string? Supplier, decimal UnitPrice, short? UnitsInStock);
