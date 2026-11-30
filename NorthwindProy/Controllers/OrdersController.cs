@@ -91,8 +91,8 @@ public class OrdersController(NorthwindContext db) : ControllerBase
     public async Task<ActionResult<List<OrderDto>>> Mine()
     {
         var customerId = User.FindFirstValue("customerId");
-        var orders = await db.Orders.AsNoTracking().Include(o => o.OrderDetails)
-            .Where(o => o.CustomerId == customerId).OrderByDescending(o => o.OrderDate).Take(100).ToListAsync();
+		var orders = await db.Orders.AsNoTracking().Include(o => o.OrderDetails).ThenInclude(d => d.Product)
+			.Where(o => o.CustomerId == customerId).OrderByDescending(o => o.OrderDate).Take(100).ToListAsync();
         return orders.Select(ToDto).ToList();
     }
 
@@ -101,17 +101,17 @@ public class OrdersController(NorthwindContext db) : ControllerBase
     public async Task<ActionResult<List<OrderDto>>> All([FromQuery] int page = 1, [FromQuery] int pageSize = 20)
     {
         page = Math.Max(page, 1); pageSize = Math.Clamp(pageSize, 1, 50);
-        var orders = await db.Orders.AsNoTracking().Include(o => o.OrderDetails)
-            .OrderByDescending(o => o.OrderId).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync();
+        var orders = await db.Orders.AsNoTracking().Include(o => o.OrderDetails).ThenInclude(d => d.Product)
+			.OrderByDescending(o => o.OrderId).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync();
         return orders.Select(ToDto).ToList();
     }
 
     [HttpGet("{id:int}")]
     public async Task<IActionResult> GetById(int id)
     {
-        var order = await db.Orders.AsNoTracking().Include(o => o.OrderDetails).FirstOrDefaultAsync(o => o.OrderId == id);
-        // Un cliente solo ve lo suyo; para lo demás responde 404 (evita enumerar pedidos ajenos).
-        if (order is null || (User.IsInRole("Customer") && order.CustomerId != User.FindFirstValue("customerId")))
+		var order = await db.Orders.AsNoTracking().Include(o => o.OrderDetails).ThenInclude(d => d.Product).FirstOrDefaultAsync(o => o.OrderId == id);
+		// Un cliente solo ve lo suyo; para lo demás responde 404 (evita enumerar pedidos ajenos).
+		if (order is null || (User.IsInRole("Customer") && order.CustomerId != User.FindFirstValue("customerId")))
             return NotFound(Api.Msg("Pedido no encontrado."));
         return Ok(ToDto(order));
     }
@@ -119,5 +119,6 @@ public class OrdersController(NorthwindContext db) : ControllerBase
     private static OrderDto ToDto(Order o) => new(
         o.OrderId, o.CustomerId, o.OrderDate, o.ShippedDate,
         o.OrderDetails.Sum(d => d.UnitPrice * d.Quantity * (1 - d.Discount)),
-        o.OrderDetails.Select(d => new OrderItemOut(d.ProductId, d.Quantity, d.UnitPrice)).ToList());
+        o.OrderDetails.Select(d => new OrderItemOut(d.ProductId,
+            d.Product != null ? d.Product.ProductName : ("Producto " + d.ProductId), d.Quantity, d.UnitPrice)).ToList());
 }
