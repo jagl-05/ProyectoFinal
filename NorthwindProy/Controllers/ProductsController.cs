@@ -30,9 +30,9 @@ public class ProductsController(NorthwindContext db) : ControllerBase
 
 		var query = db.Products.AsNoTracking().Where(prod => prod.Discontinued == 0);
 
-		if (!string.IsNullOrWhiteSpace(q))
+		var term = Sanitizer.Clean(q);
+		if (!string.IsNullOrWhiteSpace(term))
 		{
-			var term = q.Trim();
 			query = query.Where(prod =>
 				prod.ProductName.Contains(term) ||
 				(prod.Category != null && prod.Category.CategoryName.Contains(term)) ||

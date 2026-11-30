@@ -22,8 +22,8 @@ public static class Sanitizer
     {
         if (input is null) return null;
         var s = Tags.Replace(input, "");
-        s = s.Replace("<", "").Replace(">", "").Replace("\"", "").Replace("`", "");
-        s = Control.Replace(s, "").Trim();
+		s = s.Replace("<", "").Replace(">", "").Replace("\"", "").Replace("'", "").Replace("`", "");
+		s = Control.Replace(s, "").Trim();
         return s.Length == 0 ? null : s;
     }
 }
