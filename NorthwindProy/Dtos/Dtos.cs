@@ -59,7 +59,7 @@ public class CreateOrderDto
 
 // ---------- Salida (solo lo necesario; jamás se devuelven las entidades) ----------
 public record AuthResponse(string Token, DateTime ExpiresAtUtc, string Role);
-public record ProductDto(int Id, string Name, string? QuantityPerUnit, decimal Price, bool InStock);
+public record ProductDto(int Id, string Name, string? QuantityPerUnit, decimal Price, bool InStock, short? UnitsInStock);
 public record ShipperDto(int Id, string Name);
 public record CustomerDto(string Id, string CompanyName, string? ContactName, string? City, string? Country, string? Phone, bool IsActive);
 public record EmployeeDto(int Id, string FirstName, string LastName, string? Title);

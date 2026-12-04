@@ -17,7 +17,7 @@ public class ProductsController(NorthwindContext db) : ControllerBase
         page = Math.Max(page, 1); pageSize = Math.Clamp(pageSize, 1, 50);
         return await db.Products.AsNoTracking().Where(p => p.Discontinued == 0)
             .OrderBy(p => p.ProductName).Skip((page - 1) * pageSize).Take(pageSize)
-            .Select(p => new ProductDto(p.ProductId, p.ProductName, p.QuantityPerUnit, p.UnitPrice ?? 0, (p.UnitsInStock ?? 0) > 0))
+            .Select(p => new ProductDto(p.ProductId, p.ProductName, p.QuantityPerUnit, p.UnitPrice ?? 0, (p.UnitsInStock ?? 0) > 0, p.UnitsInStock))
             .ToListAsync();
     }
 
@@ -61,7 +61,7 @@ public class ProductsController(NorthwindContext db) : ControllerBase
     public async Task<IActionResult> GetById(int id)
     {
         var p = await db.Products.AsNoTracking().Where(x => x.ProductId == id && x.Discontinued == 0)
-            .Select(x => new ProductDto(x.ProductId, x.ProductName, x.QuantityPerUnit, x.UnitPrice ?? 0, (x.UnitsInStock ?? 0) > 0))
+            .Select(x => new ProductDto(x.ProductId, x.ProductName, x.QuantityPerUnit, x.UnitPrice ?? 0, (x.UnitsInStock ?? 0) > 0, x.UnitsInStock))
             .FirstOrDefaultAsync();
         return p is null ? NotFound(Api.Msg("Producto no disponible.")) : Ok(p);
     }
