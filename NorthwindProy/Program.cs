@@ -12,13 +12,12 @@ using NorthwindProy.Services;
 var builder = WebApplication.CreateBuilder(args);
 var cfg = builder.Configuration;
 
-// ---------- Base de datos (cadena en secretos de usuario / variables de entorno) ----------
+// Base de datos 
 var cs = cfg.GetConnectionString("Default")
     ?? throw new InvalidOperationException("Falta ConnectionStrings:Default");
 builder.Services.AddDbContext<NorthwindContext>(o =>
     o.UseMySql(cs, new MySqlServerVersion(new Version(8, 4, 11))));
 
-// ---------- JWT ----------
 var jwtKey = cfg["Jwt:Key"];
 if (string.IsNullOrWhiteSpace(jwtKey) || jwtKey.Length < 32)
     throw new InvalidOperationException("Configura Jwt:Key (mínimo 32 caracteres) con user-secrets o variable de entorno Jwt__Key.");
@@ -43,7 +42,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
     };
     o.Events = new JwtBearerEvents
     {
-        // La baja lógica surte efecto de inmediato aunque el token siga vigente.
+        // La baja lógica
         OnTokenValidated = async ctx =>
         {
             var db = ctx.HttpContext.RequestServices.GetRequiredService<NorthwindContext>();
@@ -65,11 +64,11 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
 });
 builder.Services.AddAuthorization();
 
-// ---------- CORS (solo el origen de tu frontend) ----------
+// CORS (solo el origen de tu frontend) 
 var origins = cfg.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? Array.Empty<string>();
 builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod()));
 
-// ---------- Límite de peticiones en login/registro ----------
+// Límite de peticiones en login/registro 
 builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -90,7 +89,7 @@ builder.Services.AddControllers().ConfigureApiBehaviorOptions(o =>
     });
 });
 
-// ---------- Swagger con botón Authorize (JWT) ----------
+// Swagger con botón Authorize (JWT)
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(o =>
 {
@@ -110,23 +109,21 @@ builder.Services.AddSwaggerGen(o =>
 
 var app = builder.Build();
 
-// ---------- Pipeline ----------
 // En Azure App Service define la variable ASPNETCORE_FORWARDEDHEADERS_ENABLED=true
 // para que se respeten la IP real y el esquema https detrás del proxy.
 app.UseExceptionHandler(a => a.Run(async ctx =>
 {
-    ctx.Response.StatusCode = 500;   // nunca se expone el detalle del error
+    ctx.Response.StatusCode = 500;   
     await ctx.Response.WriteAsJsonAsync(new { message = "Ocurrió un error inesperado. Intenta más tarde." });
 }));
 if (!app.Environment.IsDevelopment()) app.UseHsts();
 app.UseHttpsRedirection();
 
-// Anti-clickjacking y cabeceras de seguridad
+// Anti-clickjacking
 app.Use(async (ctx, next) =>
 {
     var h = ctx.Response.Headers;
     h["X-Frame-Options"] = "DENY";
-    // La interfaz de Swagger necesita una CSP menos estricta; el resto de la API conserva la estricta.
     h["Content-Security-Policy"] = ctx.Request.Path.StartsWithSegments("/swagger")
         ? "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; frame-ancestors 'none'"
         : "default-src 'none'; frame-ancestors 'none'";
@@ -149,7 +146,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
 
-// ---------- Semilla: roles + primer administrador (solo si no existe ninguno) ----------
+// roles + primer administrador (solo si no existe ninguno)
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<NorthwindContext>();

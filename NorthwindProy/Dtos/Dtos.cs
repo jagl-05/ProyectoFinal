@@ -35,14 +35,13 @@ public class CreateEmployeeDto
     public string FirstName { get; set; } = "";
     [Required(ErrorMessage = "El apellido es obligatorio."), StringLength(20)] public string LastName { get; set; } = "";
     [StringLength(30)] public string? Title { get; set; }
-    [Required] public string Role { get; set; } = "Employee";   // Employee | Admin
+    [Required] public string Role { get; set; } = "Employee";  
 }
 
 public class OrderItemDto
 {
     [Range(1, int.MaxValue, ErrorMessage = "Producto inválido.")] public int ProductId { get; set; }
     [Range(1, 100, ErrorMessage = "La cantidad debe estar entre 1 y 100.")] public int Quantity { get; set; }
-    // No existe UnitPrice: aunque el navegador lo envíe, se ignora. El precio sale de la BD.
 }
 
 public class CreateOrderDto

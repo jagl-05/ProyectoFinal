@@ -13,17 +13,15 @@ namespace NorthwindProy.Controllers;
 [Authorize]
 public class OrdersController(NorthwindContext db) : ControllerBase
 {
-    /// <summary>Registro de venta. Precio, descuento, fecha y cliente los decide el SERVIDOR.</summary>
     [HttpPost]
     [Authorize(Roles = "Customer")]
     public async Task<IActionResult> Create(CreateOrderDto dto)
     {
-        var customerId = User.FindFirstValue("customerId");          // del token, no del body
+        var customerId = User.FindFirstValue("customerId");         
         var customer = customerId is null ? null : await db.Customers.FindAsync(customerId);
         if (customer is null || customer.IsActive != true)
             return StatusCode(403, Api.Msg("Tu cuenta no puede realizar compras."));
 
-        // Duplicados dentro del pedido
         if (dto.Items.GroupBy(i => i.ProductId).Any(g => g.Count() > 1))
             return Conflict(Api.Msg("No repitas el mismo producto en el pedido; ajusta la cantidad."));
 
@@ -62,7 +60,6 @@ public class OrdersController(NorthwindContext db) : ControllerBase
         {
             var qty = item.Quantity;
             var pid = item.ProductId;
-            // Descuento atómico de stock: falla si otro comprador se llevó el inventario mientras tanto.
             var affected = await db.Products
                 .Where(p => p.ProductId == pid && p.Discontinued == 0 && p.UnitsInStock >= qty)
                 .ExecuteUpdateAsync(s => s.SetProperty(p => p.UnitsInStock, p => (short?)(p.UnitsInStock - qty)));
@@ -74,9 +71,9 @@ public class OrdersController(NorthwindContext db) : ControllerBase
             order.OrderDetails.Add(new OrderDetail
             {
                 ProductId = pid,
-                UnitPrice = products[pid].UnitPrice ?? 0,   // precio de la BD, jamás del navegador
+                UnitPrice = products[pid].UnitPrice ?? 0,   
                 Quantity = (short)qty,
-                Discount = 0m                               // regla de descuentos: solo del servidor
+                Discount = 0m                               
             });
         }
         db.Orders.Add(order);
@@ -110,7 +107,6 @@ public class OrdersController(NorthwindContext db) : ControllerBase
     public async Task<IActionResult> GetById(int id)
     {
         var order = await db.Orders.AsNoTracking().Include(o => o.OrderDetails).ThenInclude(d => d.Product).FirstOrDefaultAsync(o => o.OrderId == id);
-        // Un cliente solo ve lo suyo; para lo demás responde 404 (evita enumerar pedidos ajenos).
         if (order is null || (User.IsInRole("Customer") && order.CustomerId != User.FindFirstValue("customerId")))
             return NotFound(Api.Msg("Pedido no encontrado."));
         return Ok(ToDto(order));

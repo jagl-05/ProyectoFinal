@@ -17,7 +17,6 @@ public class AuthController(NorthwindContext db, TokenService tokens, TurnstileS
     private static readonly TimeSpan LockTime = TimeSpan.FromMinutes(15);
     private static readonly string DummyHash = BCrypt.Net.BCrypt.HashPassword("dummy-password-for-timing");
 
-    /// <summary>Registro autónomo de clientes. El rol SIEMPRE es Customer.</summary>
     [HttpPost("register")]
     public async Task<IActionResult> Register(RegisterCustomerDto dto)
     {
@@ -68,7 +67,6 @@ public class AuthController(NorthwindContext db, TokenService tokens, TurnstileS
         return StatusCode(201, Api.Msg("Registro exitoso. Ya puedes iniciar sesión."));
     }
 
-    /// <summary>Login con bloqueo tras 3 intentos fallidos.</summary>
     [HttpPost("login")]
     public async Task<IActionResult> Login(LoginDto dto)
     {
@@ -87,7 +85,7 @@ public class AuthController(NorthwindContext db, TokenService tokens, TurnstileS
 
         if (user is null)
         {
-            BCrypt.Net.BCrypt.Verify(dto.Password, DummyHash);   // iguala tiempos de respuesta
+            BCrypt.Net.BCrypt.Verify(dto.Password, DummyHash);   
             return Unauthorized(Api.Msg("Correo o contraseña incorrectos."));
         }
 

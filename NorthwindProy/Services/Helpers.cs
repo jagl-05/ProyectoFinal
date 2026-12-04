@@ -12,7 +12,6 @@ public static class Api
     public static object Msg(string message) => new { message };
 }
 
-/// <summary>Sanitización de entradas (anti-XSS): quita etiquetas HTML, comillas dobles y caracteres de control.</summary>
 public static class Sanitizer
 {
     private static readonly Regex Tags = new("<[^>]*>", RegexOptions.Compiled);
@@ -22,8 +21,8 @@ public static class Sanitizer
     {
         if (input is null) return null;
         var s = Tags.Replace(input, "");
-        s = s.Replace("<", "").Replace(">", "").Replace("\"", "").Replace("`", "");
-        s = Control.Replace(s, "").Trim();
+		s = s.Replace("<", "").Replace(">", "").Replace("\"", "").Replace("'", "").Replace("`", "");
+		s = Control.Replace(s, "").Trim();
         return s.Length == 0 ? null : s;
     }
 }
